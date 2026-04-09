@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WLT — Tier 5/6 Pipeline Diagnostic</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --navy:#0C2340;--blue:#1A4A8A;--accent:#2E7DD1;--sky:#C8DFF5;
+  --red:#C0392B;--red-l:#FADBD8;--amber:#D68910;--amb-l:#FEF9E7;
+  --green:#1E8449;--grn-l:#D5F5E3;
+  --light:#F4F6F9;--border:#DDE3EC;--white:#FFFFFF;
+  --text:#1A2332;--muted:#6B7A8D;
+  --serif:'DM Serif Display',Georgia,serif;
+  --sans:'DM Sans',system-ui,sans-serif;
+}
+html{font-family:var(--sans);background:var(--light);color:var(--text);font-size:14px;}
+
+nav{background:var(--navy);display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:58px;position:sticky;top:0;z-index:100;}
+.nav-brand{display:flex;align-items:center;gap:12px;}
+.nav-logo{width:30px;height:30px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:15px;color:white;}
+.nav-title{font-size:13px;font-weight:500;color:rgba(255,255,255,0.9);}
+.nav-sub{font-size:10px;color:rgba(255,255,255,0.4);margin-top:1px;}
+.nav-tabs{display:flex;gap:3px;}
+.nav-tab{padding:6px 13px;border-radius:6px;font-size:12px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;border:none;background:none;transition:all 0.15s;font-family:var(--sans);}
+.nav-tab:hover{color:white;background:rgba(255,255,255,0.08);}
+.nav-tab.active{color:white;background:var(--accent);}
+.nav-meta{font-size:10px;color:rgba(255,255,255,0.3);}
+
+.page{display:none;animation:fi 0.25s ease;}
+.page.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+
+.wrap{max-width:1180px;margin:0 auto;padding:26px 28px;}
+.page-hdr{margin-bottom:22px;}
+.eyebrow{font-size:10px;font-weight:600;color:var(--accent);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:5px;}
+.page-title{font-family:var(--serif);font-size:26px;color:var(--navy);line-height:1.2;margin-bottom:5px;}
+.page-desc{font-size:12px;color:var(--muted);max-width:700px;line-height:1.6;}
+
+.card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:18px;}
+.card-title{font-size:12px;font-weight:600;color:var(--navy);margin-bottom:2px;}
+.card-sub{font-size:10px;color:var(--muted);margin-bottom:12px;line-height:1.5;}
+
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.g21{display:grid;grid-template-columns:1.25fr 0.75fr;gap:14px;margin-bottom:14px;}
+.gcol{display:flex;flex-direction:column;gap:14px;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+.kpi{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:15px 16px;border-top:3px solid transparent;}
+.kpi.red{border-top-color:var(--red);}.kpi.amb{border-top-color:var(--amber);}.kpi.blue{border-top-color:var(--accent);}
+.kpi-tag{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;}
+.kpi-tag.red{color:var(--red);}.kpi-tag.amb{color:var(--amber);}.kpi-tag.blue{color:var(--accent);}
+.kpi-val{font-family:var(--serif);font-size:30px;line-height:1;margin-bottom:3px;}
+.kpi-val.red{color:var(--red);}.kpi-val.amb{color:var(--amber);}.kpi-val.blue{color:var(--accent);}
+.kpi-desc{font-size:10px;color:var(--muted);line-height:1.45;}
+
+.sec-lbl{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:8px;}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.bar-lbl{font-size:10px;color:var(--muted);width:88px;flex-shrink:0;text-align:right;}
+.bar-lbl.icp{color:var(--accent);font-weight:600;}
+.bar-lbl.bad{color:var(--red);font-weight:500;}
+.bar-track{flex:1;height:17px;background:var(--light);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:6px;font-size:9px;font-weight:600;}
+.bar-ann{font-size:9px;color:var(--muted);width:52px;flex-shrink:0;text-align:right;}
+.div-line{height:1px;background:var(--border);margin:5px 0 5px 96px;}
+
+.stk-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.stk-lbl{font-size:10px;color:var(--muted);width:84px;flex-shrink:0;text-align:right;}
+.stk-lbl.icp{color:var(--accent);font-weight:600;}
+.stk-track{flex:1;height:18px;display:flex;border-radius:3px;overflow:hidden;}
+.stk-seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;}
+
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+.leg{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);}
+.leg-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+
+.callout{border-radius:6px;padding:9px 12px;font-size:10px;line-height:1.5;margin-top:9px;}
+.callout.warn{background:var(--amb-l);color:#7D5A00;border-left:3px solid var(--amber);}
+.callout.alert{background:var(--red-l);color:#7B241C;border-left:3px solid var(--red);}
+.callout.info{background:#EBF4FF;color:#1A4A8A;border-left:3px solid var(--accent);}
+.callout.good{background:var(--grn-l);color:#145A32;border-left:3px solid var(--green);}
+.callout strong{font-weight:600;}
+
+.ins-bar{background:var(--navy);border-radius:10px;padding:18px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:14px;}
+.ins{border-left:2px solid var(--accent);padding-left:12px;}
+.ins-num{font-family:var(--serif);font-size:20px;color:var(--sky);margin-bottom:3px;}
+.ins-title{font-size:10px;font-weight:600;color:rgba(255,255,255,0.9);margin-bottom:3px;}
+.ins-body{font-size:9px;color:rgba(255,255,255,0.48);line-height:1.5;}
+
+.scr{border-radius:10px;padding:18px 22px;margin-bottom:14px;}
+.scr.sit{background:var(--navy);}.scr.com{background:#6E1A1A;}.scr.res{background:#0D3E6B;}
+.scr-tag{font-size:9px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;margin-bottom:7px;}
+.scr-text{font-size:14px;line-height:1.7;color:rgba(255,255,255,0.88);}
+.scr-text strong{color:white;font-weight:600;}
+
+.finding{display:grid;grid-template-columns:3px 1fr;gap:0 16px;margin-bottom:16px;}
+.f-line{background:var(--accent);border-radius:2px;margin-top:3px;}
+.f-hed{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:3px;}
+.f-body{font-size:12px;color:var(--muted);line-height:1.6;}
+.f-body strong{color:var(--text);font-weight:600;}
+
+.ws-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.ws-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:18px;border-top:4px solid var(--accent);transition:transform 0.15s;}
+.ws-card:hover{transform:translateY(-2px);}
+.ws-num{font-family:var(--serif);font-size:32px;color:#BDD3EC;margin-bottom:7px;}
+.ws-title{font-size:14px;font-weight:600;color:var(--navy);margin-bottom:7px;}
+.ws-body{font-size:11px;color:var(--muted);line-height:1.65;margin-bottom:12px;}
+.ws-tag{display:inline-block;font-size:9px;font-weight:600;padding:2px 8px;border-radius:20px;margin-right:4px;margin-bottom:3px;}
+.ws-tag.high{background:var(--red-l);color:var(--red);}
+.ws-tag.med{background:var(--amb-l);color:var(--amber);}
+.ws-tag.data{background:#EBF4FF;color:var(--accent);}
+
+.wf-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.wf-lbl{font-size:11px;color:var(--muted);flex:1;}
+.wf-lbl.bold{color:var(--text);font-weight:600;}
+.wf-bar{height:20px;border-radius:3px;display:flex;align-items:center;padding:0 8px;font-size:10px;font-weight:600;min-width:36px;}
+.wf-indent{padding-left:20px;}
+
+.src-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);}
+.src-row:last-child{border-bottom:none;}
+.src-lbl{font-size:11px;color:var(--muted);}
+.src-lbl.bad{color:var(--red);font-weight:500;}
+.src-lbl.good{color:var(--green);font-weight:500;}
+.src-right{text-align:right;}
+.src-val{font-size:11px;font-weight:600;color:var(--text);}
+.src-val.red{color:var(--red);}.src-val.grn{color:var(--green);}
+.src-sub{font-size:9px;color:var(--muted);}
+.mini-track{width:70px;height:4px;background:var(--light);border-radius:2px;margin-top:2px;margin-left:auto;overflow:hidden;}
+.mini-fill{height:100%;border-radius:2px;}
+
+.chart-wrap{position:relative;}
+footer{background:var(--navy);color:rgba(255,255,255,0.3);font-size:10px;text-align:center;padding:14px;margin-top:36px;letter-spacing:0.03em;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">W</div>
+    <div>
+      <div class="nav-title">Wilson Language Training — Tier 5/6 Pipeline Diagnostic</div>
+      <div class="nav-sub">SBI Growth Advisory · 68,746 opps · 160,198 accounts · as of Mar 23 2026</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('overview',this)">Overview</button>
+    <button class="nav-tab" onclick="showPage('story',this)">The story</button>
+    <button class="nav-tab" onclick="showPage('icp',this)">ICP definition</button>
+    <button class="nav-tab" onclick="showPage('targeting',this)">Targeting gap</button>
+    <button class="nav-tab" onclick="showPage('motion',this)">Motion gap</button>
+    <button class="nav-tab" onclick="showPage('workstreams',this)">Workstreams</button>
+    <button class="nav-tab" onclick="showPage('forecast',this)">Forecast</button>
+  </div>
+  <div class="nav-meta">Confidential</div>
+</nav>
+
+<!-- OVERVIEW -->
+<div id="page-overview" class="page active">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">Executive overview</div>
+    <div class="page-title">The Tier 5/6 gap is a targeting and motion problem — not a capacity problem</div>
+    <div class="page-desc">WLT's Tier 5/6 segments carry the largest combined FY quota (~$50M) but the weakest pipeline coverage. Analysis of 68,746 Salesforce opportunities against 160,198 accounts shows reps and marketing are systematically building pipeline in the wrong accounts, wrong states, and with the wrong product.</div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi red">
+      <div class="kpi-tag red">Pipeline coverage</div>
+      <div class="kpi-val red">0.2–0.5x</div>
+      <div class="kpi-desc">Tier 5 at 0.5x, Tier 6 at 0.2x FY coverage vs ~$50M combined quota — weakest in the business</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-tag red">Targeting miss</div>
+      <div class="kpi-val red">70%</div>
+      <div class="kpi-desc">of the 7,597 T5/6 opps with size data (last 6M) are in districts under 2,500 students — below WLT's 5k–25k sweet spot</div>
+    </div>
+    <div class="kpi amb">
+      <div class="kpi-tag amb">Priority whitespace</div>
+      <div class="kpi-val amb">530</div>
+      <div class="kpi-desc">Full-ICP district accounts (5k+ students, no Fundations footprint, primary adoption state) with zero pipeline activity in last 6M</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-tag red">Close motion failure</div>
+      <div class="kpi-val red">0 of 42</div>
+      <div class="kpi-desc">Closed wins on T5/6 deals above $50k in the last 12M. At $15k–50k: 23 wins from 182 deals (12.6%)</div>
+    </div>
+  </div>
+
+  <div class="g21">
+    <div class="card">
+      <div class="card-title">Where is T5/6 pipeline being built?</div>
+      <div class="card-sub">District enrollment size of accounts · T5/6 opps created last 6 months · 7,597 of 9,156 total T5/6 opps have district size data · avg deal value shown per band</div>
+      <div class="legend">
+        <div class="leg"><div class="leg-dot" style="background:var(--red);"></div>Below WLT sweet spot (&lt;5k students)</div>
+        <div class="leg"><div class="leg-dot" style="background:#95A5A6;"></div>Mid-range (2.5k–5k)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue);"></div>WLT target zone (5k–45k+) ✦</div>
+      </div>
+      <div class="bar-row"><span class="bar-lbl bad">&lt;1k students</span><div class="bar-track"><div class="bar-fill" style="width:36.7%;background:var(--red);color:#FADBD8;">36.7% · 2,789 opps</div></div><span class="bar-ann">avg $5.0k</span></div>
+      <div class="bar-row"><span class="bar-lbl bad">1k–2.5k</span><div class="bar-track"><div class="bar-fill" style="width:33.7%;background:var(--red);color:#FADBD8;">33.7% · 2,563 opps</div></div><span class="bar-ann">avg $6.2k</span></div>
+      <div class="bar-row"><span class="bar-lbl">2.5k–5k</span><div class="bar-track"><div class="bar-fill" style="width:11.2%;background:#95A5A6;color:white;">11.2% · 854</div></div><span class="bar-ann">avg $5.2k</span></div>
+      <div class="div-line"></div>
+      <div class="bar-row"><span class="bar-lbl icp">5k–10k ✦</span><div class="bar-track"><div class="bar-fill" style="width:8.3%;background:var(--blue);color:var(--sky);">8.3% · 633</div></div><span class="bar-ann">avg $10.7k</span></div>
+      <div class="bar-row"><span class="bar-lbl icp">10k–25k ✦</span><div class="bar-track"><div class="bar-fill" style="width:6.1%;background:var(--blue);color:var(--sky);">6.1% · 465</div></div><span class="bar-ann">avg $16.9k</span></div>
+      <div class="bar-row"><span class="bar-lbl icp">25k–50k ✦</span><div class="bar-track"><div class="bar-fill" style="width:2.3%;background:var(--accent);color:white;"></div></div><span class="bar-ann">2.3% · 174</span></div>
+      <div class="bar-row"><span class="bar-lbl icp">50k+ ✦</span><div class="bar-track"><div class="bar-fill" style="width:1.6%;background:var(--accent);color:white;"></div></div><span class="bar-ann">1.6% · 119</span></div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px;">✦ WLT target zone per GTM deck slide 44 (5k–45k+ enrollment)</div>
+      <div class="callout warn"><strong>Deal size gap:</strong> avg $10.7k–$28k in ICP-sized districts vs $5–6k in sub-2.5k. Reps are going where it's easy, not where it's valuable.</div>
+    </div>
+
+    <div class="gcol">
+      <div class="card" style="flex:1;">
+        <div class="card-title">State approval status of T5/6 pipeline</div>
+        <div class="card-sub">All 9,156 T5/6 opps (last 6M) · classified per WLT GTM deck slide 44 · median district size shows ICP quality by state tier</div>
+        <div class="src-row">
+          <div><div class="src-lbl good">1a Adoption + funding (FL, TX, NM)</div><div class="src-sub">State mandate + funding attached</div><div class="mini-track"><div class="mini-fill" style="width:4.8%;background:var(--green);"></div></div></div>
+          <div class="src-right"><div class="src-val grn">4.8%</div><div class="src-sub">444 of 9,156 opps</div><div class="src-sub">med. 8,768 students</div></div>
+        </div>
+        <div class="src-row">
+          <div><div class="src-lbl">1b Adoption + connected</div><div class="src-sub">Approval list, funding requires purchase</div><div class="mini-track"><div class="mini-fill" style="width:16.8%;background:var(--amber);"></div></div></div>
+          <div class="src-right"><div class="src-val">16.8%</div><div class="src-sub">1,541 of 9,156 opps</div><div class="src-sub">med. 1,918 students</div></div>
+        </div>
+        <div class="src-row">
+          <div><div class="src-lbl">2 Approval only</div><div class="src-sub">On approved list, no specific funding</div><div class="mini-track"><div class="mini-fill" style="width:8.7%;background:var(--accent);"></div></div></div>
+          <div class="src-right"><div class="src-val">8.7%</div><div class="src-sub">799 of 9,156 opps</div><div class="src-sub">med. 1,850 students</div></div>
+        </div>
+        <div class="src-row">
+          <div><div class="src-lbl bad">3 Open / other (low priority)</div><div class="src-sub">No list, negative, or not approved</div><div class="mini-track"><div class="mini-fill" style="width:69.6%;background:var(--red);"></div></div></div>
+          <div class="src-right"><div class="src-val red">69.6%</div><div class="src-sub">6,372 of 9,156 opps</div><div class="src-sub">med. 1,233 students</div></div>
+        </div>
+        <div class="callout good">In 1a adoption states: median district = 8,768 students. In open/other states: 1,233. State approval predicts ICP quality.</div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <div class="card-title">Open pipeline health</div>
+        <div class="card-sub">T5/6 · last 12 months · Prospect + Prep excluded per WLT's own pipeline definition (GTM deck footnotes)</div>
+        <div class="src-row"><span class="src-lbl">Open opps (excl. Prospect/Prep)</span><span class="src-val">3,715 opps</span></div>
+        <div class="src-row"><span class="src-lbl">Open pipeline value</span><span class="src-val">$27.4M</span></div>
+        <div class="src-row"><span class="src-lbl">FY quota (Tier 5 + Tier 6)</span><span class="src-val">~$50M</span></div>
+        <div class="src-row"><span class="src-lbl">Effective pipeline coverage</span><span class="src-val red">0.55x</span></div>
+        <div class="src-row"><span class="src-lbl">Stale opps (&gt;180 days old)</span><span class="src-val red">424 of 3,715 (11.4%)</span></div>
+        <div class="src-row"><span class="src-lbl">Past expected close (&gt;90 days)</span><span class="src-val red">248 of 3,715 (6.7%)</span></div>
+        <div class="src-row"><span class="src-lbl" style="color:var(--muted);">Prospect stage (excluded by WLT defn)</span><span class="src-val" style="color:var(--muted);">2,467 opps · $35.1M</span></div>
+        <div class="callout alert"><strong>$35.1M in Prospect inflates the headline.</strong> WLT's own definition excludes it. Real coverage is 0.55x, not ~1.2x.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ins-bar">
+    <div class="ins"><div class="ins-num">70 / 10</div><div class="ins-title">Wrong accounts</div><div class="ins-body">70% of the 7,597 sized T5/6 opps (5,352 opps) are in sub-2.5k districts. Only 10% (758 opps) are in 10k+ student districts where deals run 2–3× larger.</div></div>
+    <div class="ins"><div class="ins-num">6,372 of 9,156</div><div class="ins-title">Wrong geography</div><div class="ins-body">69.6% of T5/6 opps are in open/other states where WLT strategy calls for minimal outbound. In 1a adoption states (444 opps), districts are 7× larger by enrollment.</div></div>
+    <div class="ins"><div class="ins-num">0 of 42</div><div class="ins-title">Broken close motion</div><div class="ins-body">Zero closed wins on 42 T5/6 deals above $50k (last 12M). At $15k–50k: 23 wins from 182 deals (12.6%). No proven ICP-sized playbook exists.</div></div>
+  </div>
+</div>
+</div>
+
+<!-- STORY -->
+<div id="page-story" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">The narrative</div>
+    <div class="page-title">Situation · Complication · Resolution</div>
+    <div class="page-desc">The structured argument for why the conventional diagnosis is wrong and what the data actually shows.</div>
+  </div>
+  <div class="scr sit"><div class="scr-tag" style="color:var(--sky);">Situation</div><div class="scr-text">WLT's Tier 5/6 segments carry the <strong>largest combined quota (~$50M)</strong> but the weakest pipeline coverage — 0.5x and 0.2x respectively. The working hypothesis has been a <strong>capacity problem</strong>: not enough reps, not enough BDRs, not enough marketing spend. Adding headcount is the proposed solution on the table.</div></div>
+  <div class="scr com"><div class="scr-tag" style="color:#F1948A;">Complication</div><div class="scr-text">The data does not support that diagnosis. Of <strong>9,156 T5/6 opps in the last 6 months, 5,352 (70%) are in districts under 2,500 students</strong> — below WLT's own stated sweet spot. 6,372 opps (69.6%) are in states where WLT's own strategy calls for minimal outbound. And when reps do find ICP-sized accounts, the close rate collapses to <strong>12.6% at $15k–50k and 0% on 42 deals above $50k</strong>. Activity is high. Direction is wrong.</div></div>
+  <div class="scr res"><div class="scr-tag" style="color:var(--sky);">Resolution</div><div class="scr-text">Before investing in headcount, WLT needs to solve two distinct problems: <strong>which 530 Full-ICP accounts to pursue</strong> and <strong>how to win once they get there</strong>. The SBI engagement should sequence account segmentation first, then playbook design, then headcount investment against a proper target list.</div></div>
+
+  <div style="margin:24px 0 14px;"><div class="eyebrow">Supporting findings</div></div>
+
+  <div class="finding"><div class="f-line"></div><div><div class="f-hed">Tier placement reflects history, not potential</div><div class="f-body">Tiers are defined by spend over the last 2 years — Tier 5 = &lt;$25k, Tier 6 = &lt;$10k or never purchased. A large district with no prior Wilson relationship lands in Tier 5/6 by definition. <strong>530 Full-ICP district accounts</strong> (5k+ students, no prior Fundations purchase, primary adoption state) sit in Tier 5/6 with zero pipeline activity in the last 6 months.</div></div></div>
+  <div class="finding"><div class="f-line"></div><div><div class="f-hed">Reps and marketing are both defaulting to the path of least resistance</div><div class="f-body">Of the 9,156 T5/6 opps last 6M, <strong>8,000 (87.4%) have no lead source tagged</strong> — "rep-created" by default. Those opps land in districts with median 1,424 students. Marketing (847 opps, 9.3%) is marginally better at 2,052 median — but 56% of marketing opps still miss ICP. The deal size gap is 2–4× between sub-2.5k and ICP-sized districts.</div></div></div>
+  <div class="finding"><div class="f-line"></div><div><div class="f-hed">State approval is an untapped ICP signal</div><div class="f-body">In 1a adoption states — FL, TX, NM — median T5/6 district size in pipeline is <strong>8,768 students</strong>, nearly in the sweet spot. Yet only <strong>444 of 9,156 T5/6 opps (4.8%)</strong> are in these states. 187 Full-ICP accounts in these three states alone have zero pipeline activity.</div></div></div>
+  <div class="finding"><div class="f-line"></div><div><div class="f-hed">The close motion breaks at ICP deal sizes</div><div class="f-body">Win rate on T5/6 closed deals (last 12M): <strong>92.1% on 8,145 sub-$1k deals</strong> · 72.2% on 3,853 deals at $1k–5k · 40.4% on 929 deals at $5k–15k · <strong>12.6% on 182 deals at $15k–50k</strong> · <strong>0% on 42 deals above $50k</strong>. The 80%+ headline win rate is entirely driven by tiny transactional volume. No repeatable motion exists for ICP-sized deals.</div></div></div>
+  <div class="finding"><div class="f-line"></div><div><div class="f-hed">In larger districts, reps are selling the wrong product</div><div class="f-body">In sub-2.5k districts (5,352 opps), flagship (Fundations) is 54.5% of opps. In 10k+ districts (758 opps), adjacent products (JW/WRS/SaaS/Services) take <strong>over 55% of opps</strong> and flagship drops to 33%. When flagship lands in an ICP account: avg deal = <strong>$26,271</strong>. Adjacent avg = $6,390. Reps are using adjacent products as a foot-in-the-door, capping deal value at 4× below potential.</div></div></div>
+</div>
+</div>
+
+<!-- ICP DEFINITION -->
+<div id="page-icp" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">ICP definition</div>
+    <div class="page-title">Three dimensions define the 530 highest-priority untouched accounts</div>
+    <div class="page-desc">We built a composite ICP using three criteria available in WLT's own Salesforce data: district enrollment size (from Account Master), existing Fundations footprint (from all-time Closed Won opportunities), and state approval status (from WLT's GTM deck slide 44 framework). All 19,341 T5/6 district accounts were scored against these three dimensions.</div>
+  </div>
+
+  <div class="g2" style="margin-bottom:14px;">
+    <div class="card">
+      <div class="card-title">How we defined ICP — three dimensions from WLT's own data</div>
+      <div class="card-sub">All criteria sourced from Salesforce Opportunity Master + Account Master. No external data required.</div>
+      <div style="margin-top:4px;">
+        <div class="src-row"><div><div class="src-val" style="color:var(--navy);">Dimension 1 — District enrollment</div><div class="src-sub" style="line-height:1.5;margin-top:2px;">5,000+ students. WLT's own GTM deck (slide 44) identifies 5k–25k as the sweet spot for new district targets, with 5k–45k+ as the broader primary target zone. Sourced from Account Master "District Students" field.</div></div></div>
+        <div class="src-row"><div><div class="src-val" style="color:var(--navy);">Dimension 2 — No existing Fundations footprint</div><div class="src-sub" style="line-height:1.5;margin-top:2px;">No prior Closed Won flagship opportunity on record in Salesforce — ever. Flagship = Classroom Sets &amp; Kits, FUN 4-5, Success Bundle, Consumables, Durables, Readers, Backpack Readers, Fun in Focus. This identifies true greenfield accounts vs expansion plays. 4,000 accounts (across all tiers) have a prior flagship win.</div></div></div>
+        <div class="src-row"><div><div class="src-val" style="color:var(--navy);">Dimension 3 — Primary adoption state</div><div class="src-sub" style="line-height:1.5;margin-top:2px;">1a (FL, TX, NM — funding attached), 1b (CO, VA, OH, VT, WI, OR, IN, LA, AZ, DC, MO, AR, CT — funding connected), or 2 (NH, MS, OK, MD, NV, IL, ID — approval only). Source: WLT GTM deck slide 44.</div></div></div>
+      </div>
+      <div class="callout info"><strong>What this model does not include:</strong> structured literacy mandate data, EdReports approval status, district budget cycle, or partial footprint depth. A full ICP model (Workstream 1) would layer those in to produce a scored priority list.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">T5/6 account universe — ICP waterfall</div>
+      <div class="card-sub">Starting from all 19,341 T5/6 district-level accounts in Salesforce, filtered through each ICP dimension. Accounts = unique districts (not buildings, not opps).</div>
+      <div style="margin-top:10px;">
+        <div class="wf-row"><span class="wf-lbl">All T5/6 district accounts</span><div class="wf-bar" style="width:100%;background:#DDE3EC;color:var(--muted);">19,341</div></div>
+        <div class="wf-row"><span class="wf-lbl">With 5,000+ students</span><div class="wf-bar" style="width:9.4%;background:#B0C4DE;color:var(--navy);">1,816</div></div>
+        <div class="wf-row"><span class="wf-lbl">No flagship footprint (true greenfield)</span><div class="wf-bar" style="width:8.1%;background:var(--blue);color:white;">1,565</div></div>
+        <div class="wf-row"><span class="wf-lbl bold">In primary adoption state — Full ICP</span><div class="wf-bar" style="width:3.7%;background:var(--accent);color:white;">710</div></div>
+        <div style="height:1px;background:var(--border);margin:8px 0;"></div>
+        <div class="wf-row wf-indent"><span class="wf-lbl" style="color:var(--red);font-weight:500;">No pipeline activity (last 6M) — priority whitespace</span><div class="wf-bar" style="width:2.7%;background:var(--red);color:white;">530</div></div>
+        <div class="wf-row wf-indent"><span class="wf-lbl" style="color:var(--green);font-weight:500;">Already in pipeline (last 6M)</span><div class="wf-bar" style="width:0.9%;background:var(--green);color:white;">180</div></div>
+        <div style="height:1px;background:var(--border);margin:8px 0;"></div>
+        <div class="wf-row"><span class="wf-lbl" style="color:var(--muted);">Greenfield, open/other state (Tier B)</span><div class="wf-bar" style="width:4.4%;background:#B0BEC5;color:white;">855</div></div>
+        <div class="wf-row"><span class="wf-lbl" style="color:var(--muted);">Has prior footprint, ICP size (expansion — Tier C)</span><div class="wf-bar" style="width:1.3%;background:#CFD8DC;color:var(--muted);">251</div></div>
+      </div>
+      <div class="callout alert" style="margin-top:10px;"><strong>530 Full-ICP accounts are completely untouched.</strong> Right size, no prior relationship, funded state approval. Texas alone has 137 untouched Full-ICP districts.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-title">530 untouched Full-ICP accounts — breakdown by state tier and top states</div>
+    <div class="card-sub">530 district accounts meeting all three ICP criteria with zero T5/6 pipeline activity in the last 6 months · median district size of these accounts = 9,628 students</div>
+    <div class="g3" style="margin-top:12px;margin-bottom:0;">
+      <div>
+        <div class="sec-lbl">By state approval tier</div>
+        <div class="bar-row"><span class="bar-lbl" style="width:110px;color:var(--green);font-weight:600;">1a Adoption + $</span><div class="bar-track"><div class="bar-fill" style="width:35.3%;background:var(--green);color:white;">187 accounts</div></div></div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 5px 118px;">FL, TX, NM · state funding attached</div>
+        <div class="bar-row"><span class="bar-lbl" style="width:110px;">1b Adoption</span><div class="bar-track"><div class="bar-fill" style="width:46.4%;background:var(--blue);color:white;">246 accounts</div></div></div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 5px 118px;">13 states · funding connected to purchase</div>
+        <div class="bar-row"><span class="bar-lbl" style="width:110px;">2 Approval only</span><div class="bar-track"><div class="bar-fill" style="width:18.3%;background:var(--accent);color:white;">97 accounts</div></div></div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 5px 118px;">7 states · on approved list, no attached funding</div>
+        <div class="callout info" style="margin-top:10px;">187 of the 530 untouched accounts are in 1a states where <strong>state funding is already attached</strong> — the highest conversion urgency and lowest budget friction.</div>
+      </div>
+      <div>
+        <div class="sec-lbl">Top 10 states by untouched Full-ICP accounts</div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">TX</span><div class="bar-track"><div class="bar-fill" style="width:25.8%;background:var(--red);color:#FADBD8;">137</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">AZ</span><div class="bar-track"><div class="bar-fill" style="width:7.9%;background:var(--blue);color:white;">42</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">FL</span><div class="bar-track"><div class="bar-fill" style="width:7.7%;background:var(--green);color:white;">41</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">IN</span><div class="bar-track"><div class="bar-fill" style="width:6.2%;background:var(--blue);color:white;">33</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">VA</span><div class="bar-track"><div class="bar-fill" style="width:5.5%;background:var(--blue);color:white;">29</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">IL</span><div class="bar-track"><div class="bar-fill" style="width:5.5%;background:var(--accent);color:white;">29</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">LA</span><div class="bar-track"><div class="bar-fill" style="width:5.5%;background:var(--blue);color:white;">29</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">OH</span><div class="bar-track"><div class="bar-fill" style="width:4.7%;background:var(--blue);color:white;">25</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">MO</span><div class="bar-track"><div class="bar-fill" style="width:4.5%;background:var(--blue);color:white;">24</div></div></div>
+        <div class="bar-row"><span class="bar-lbl" style="width:32px;">WI</span><div class="bar-track"><div class="bar-fill" style="width:4.2%;background:var(--blue);color:white;">22</div></div></div>
+      </div>
+      <div>
+        <div class="sec-lbl">Broader greenfield context</div>
+        <div class="src-row"><span class="src-lbl">Full ICP (all 3 criteria)</span><span class="src-val">710 accounts</span></div>
+        <div class="src-row"><span class="src-lbl" style="color:var(--red);">Untouched (no pipeline, last 6M)</span><span class="src-val red">530 (74.6%)</span></div>
+        <div class="src-row"><span class="src-lbl" style="color:var(--green);">Already in pipeline</span><span class="src-val grn">180 (25.4%)</span></div>
+        <div class="src-row"><span class="src-lbl">Greenfield, open state (Tier B)</span><span class="src-val">855 total · 742 untouched</span></div>
+        <div class="src-row"><span class="src-lbl">Has footprint, ICP size (Tier C)</span><span class="src-val">251 total · 82 untouched</span></div>
+        <div class="src-row"><span class="src-lbl">Median district size (untouched ICP)</span><span class="src-val">9,628 students</span></div>
+        <div class="callout warn" style="margin-top:8px;">25% close rate on 530 accounts at $26k flagship avg = <strong>$3.4M upside</strong> — without adding a rep.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ins-bar">
+    <div class="ins"><div class="ins-num">$3.4M</div><div class="ins-title">Conservative near-term upside</div><div class="ins-body">25% close rate on 530 Full-ICP untouched accounts at the $26k flagship avg. That's before adding BDR headcount or changing the motion.</div></div>
+    <div class="ins"><div class="ins-num">9,628</div><div class="ins-title">Median students — untouched ICP</div><div class="ins-body">The 530 untouched Full-ICP accounts have a median of 9,628 students — squarely in WLT's 5k–25k sweet spot. These are not small districts; they're just unworked.</div></div>
+    <div class="ins"><div class="ins-num">Workstream 1</div><div class="ins-title">Deliver this as the target list</div><div class="ins-body">Layer in mandate data, EdReports status, partial footprint depth, and BDR-ready contacts to score and rank the 530. That list is the prerequisite for the BDR investment.</div></div>
+  </div>
+</div>
+</div>
+
+<!-- TARGETING GAP -->
+<div id="page-targeting" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">Problem 1 — Targeting gap</div>
+    <div class="page-title">Pipeline is concentrated in the wrong accounts and wrong states</div>
+    <div class="page-desc">Both reps and marketing are generating activity — but systematically in districts that are too small and in states where WLT's own strategy calls for minimal outbound. The Full-ICP accounts exist; they're just not being worked.</div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">T5/6 pipeline by district enrollment size</div>
+      <div class="card-sub">7,597 of 9,156 T5/6 opps (last 6M) have district enrollment data · each bar = share of those 7,597 opps · avg deal value shown per band · hover for detail</div>
+      <div class="chart-wrap" style="height:270px;margin-top:8px;">
+        <canvas id="distSizeChart" role="img" aria-label="Horizontal bar chart showing 70% of T5/6 pipeline in sub-2.5k districts vs 10% in ICP zone">70.4% of T5/6 pipeline is in districts under 2,500 students. Only 10% is in the ICP 5k+ zone.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px;">
+        <div class="leg"><div class="leg-dot" style="background:var(--red);"></div>Below sweet spot (&lt;5k students) — 70.4% of opps</div>
+        <div class="leg"><div class="leg-dot" style="background:#95A5A6;"></div>Mid-range (2.5k–5k) — 11.2%</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue);"></div>ICP zone (5k+) ✦ — 18.3%</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Average deal value by district enrollment</div>
+      <div class="card-sub">All 9,156 T5/6 opps (last 6M) with district size data · avg deal at each enrollment band · shows revenue opportunity concentration in ICP-sized districts</div>
+      <div class="chart-wrap" style="height:270px;margin-top:8px;">
+        <canvas id="dealSizeChart" role="img" aria-label="Bar chart showing deal size rising from $5k in small districts to $17-28k in ICP districts">Avg deal rises from $5–6k in sub-2.5k student districts to $10.7k–$28k in ICP-sized districts.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px;">
+        <div class="leg"><div class="leg-dot" style="background:var(--red);"></div>Below sweet spot (&lt;5k) — avg $5–6k</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue);"></div>ICP zone (5k+) ✦ — avg $10.7k–$28k</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Which channels are reaching ICP-sized accounts?</div>
+      <div class="card-sub">T5/6 opps last 6M · ICP hit rate = % of each channel's opps landing in districts with 5,000+ students · n shown = total opps from that source with district size data</div>
+      <div style="margin-top:10px;">
+        <div class="bar-row">
+          <span class="bar-lbl bad" style="width:120px;">Rep-created</span>
+          <div class="bar-track"><div class="bar-fill" style="width:16.8%;background:var(--red);color:#FADBD8;">16.8% ICP</div></div>
+          <span class="bar-ann">1,153 of 6,857</span>
+        </div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 6px 130px;">87.4% of all T5/6 volume (8,000 opps) · no lead source tagged · median district 1,424 students</div>
+        <div class="bar-row">
+          <span class="bar-lbl" style="width:120px;">CS / CSQL</span>
+          <div class="bar-track"><div class="bar-fill" style="width:18.5%;background:var(--amber);color:white;">18.5% ICP</div></div>
+          <span class="bar-ann">27 of 146</span>
+        </div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 6px 130px;">2.5% of volume (228 opps) · median district 1,351 students</div>
+        <div class="bar-row">
+          <span class="bar-lbl" style="width:120px;">Marketing</span>
+          <div class="bar-track"><div class="bar-fill" style="width:32%;background:var(--amber);color:white;">32.0% ICP</div></div>
+          <span class="bar-ann">173 of 541</span>
+        </div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 6px 130px;">9.3% of volume (847 opps) · median district 2,052 students · 56% still sub-2.5k</div>
+        <div class="bar-row">
+          <span class="bar-lbl icp" style="width:120px;">BDR</span>
+          <div class="bar-track"><div class="bar-fill" style="width:31.2%;background:var(--accent);color:white;">31.2% ICP</div></div>
+          <span class="bar-ann">5 of 16</span>
+        </div>
+        <div style="font-size:9px;color:var(--muted);margin:-3px 0 6px 130px;">0.4% of volume (41 opps) · median district 4,086 students · best ICP signal, lowest volume</div>
+      </div>
+      <div class="callout alert"><strong>87.4% of T5/6 opps (8,000 of 9,156) have no lead source</strong> — making attribution unreliable. BDR shows the cleanest ICP targeting signal but is just 41 opps. Keri's BDR instinct is right, but needs a target list first.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">State approval status — where is T5/6 pipeline being generated?</div>
+      <div class="card-sub">All 9,156 T5/6 opps (last 6M) · classified by WLT's own state approval framework (GTM deck slide 44) · median district size shown per tier to illustrate ICP quality</div>
+      <div class="chart-wrap" style="height:200px;margin-top:8px;">
+        <canvas id="stateChart" role="img" aria-label="Donut chart: 69.6% of T5/6 pipeline is in low-priority open states">69.6% of T5/6 pipeline (6,372 opps) is in open/other states where WLT strategy calls for minimal outbound.</canvas>
+      </div>
+      <div id="state-legend" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <div class="callout good" style="margin-top:8px;">1a adoption states (444 opps): median district = <strong>8,768 students</strong>. Open/other (6,372 opps): median = 1,233 students. State approval strongly predicts district size and ICP fit.</div>
+    </div>
+  </div>
+
+  <div class="ins-bar">
+    <div class="ins"><div class="ins-num">530</div><div class="ins-title">Full-ICP accounts, zero pipeline</div><div class="ins-body">710 Full-ICP accounts exist. 530 (74.6%) have no T5/6 pipeline in the last 6 months. These are the accounts reps should be calling — not the 2,789 sub-1k districts dominating current activity.</div></div>
+    <div class="ins"><div class="ins-num">2–5×</div><div class="ins-title">Deal size uplift in ICP zone</div><div class="ins-body">Avg deal in sub-2.5k districts: $5–6k. In ICP zone (5k–50k students): $10.7k–$28k. The same product, sold to the right account, is worth 2–5× more per deal.</div></div>
+    <div class="ins"><div class="ins-num">187</div><div class="ins-title">1a accounts untouched — highest urgency</div><div class="ins-body">187 Full-ICP accounts in FL, TX, NM — where state funding is attached to the adoption mandate — have zero pipeline. Highest conversion probability of any segment.</div></div>
+  </div>
+</div>
+</div>
+
+<!-- MOTION GAP -->
+<div id="page-motion" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">Problem 2 — Motion gap</div>
+    <div class="page-title">Even when reps find ICP accounts, the close motion breaks down</div>
+    <div class="page-desc">Win rate collapses as deal size grows toward ICP territory. And in larger districts, reps default to adjacent products (JW/WRS/SaaS/Services) instead of the flagship — capping deal value at 4× below the flagship potential and missing the core curriculum footprint WLT needs to build.</div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Win rate by deal size — T5/6 closed deals (last 12 months)</div>
+      <div class="card-sub">13,151 closed T5/6 opps · excludes $0-value and duplicate-flagged opps · win rate = won ÷ (won + lost) · n = total closed opps in each deal size band</div>
+      <div class="chart-wrap" style="height:260px;margin-top:8px;">
+        <canvas id="winRateChart" role="img" aria-label="Bar chart: win rate falls from 92% at sub-$1k (8,145 deals) to 0% at $50k+ (42 deals)">Win rate: 92.1% sub-$1k, 72.2% at $1–5k, 40.4% at $5–15k, 12.6% at $15–50k, 0% above $50k.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px;">
+        <div class="leg"><div class="leg-dot" style="background:var(--green);"></div>Strong win rate (&gt;70%)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--amber);"></div>Declining (30–70%)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--red);"></div>Broken (&lt;15%) — ICP deal size range</div>
+      </div>
+      <div class="callout alert">The 80%+ headline win rate is driven by <strong>7,505 wins on 8,145 sub-$1k transactional deals</strong>. At ICP deal sizes ($15k–50k): just <strong>23 wins from 182 deals</strong>. Above $50k: <strong>0 wins from 42 deals</strong>. No proven playbook for ICP-sized deals.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Flagship vs adjacent product mix by district enrollment</div>
+      <div class="card-sub">T5/6 opps last 6M with district size data · each bar = 100% of opps in that enrollment band · n shown per row · as district size grows, flagship share falls</div>
+      <div class="legend" style="margin-top:4px;margin-bottom:8px;">
+        <div class="leg"><div class="leg-dot" style="background:var(--navy);"></div>Core classroom sets (Classroom Sets &amp; Kits, FUN 4-5)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue);"></div>Other flagship Fundations (Readers, Durables, etc)</div>
+        <div class="leg"><div class="leg-dot" style="background:#B0BEC5;"></div>Adjacent products (JW/WRS, SaaS, Services, Acadience)</div>
+        <div class="leg"><div class="leg-dot" style="background:#ECEFF1;"></div>Unassigned / early-stage opps</div>
+      </div>
+      <div class="stk-row"><span class="stk-lbl">&lt;2.5k (non-ICP)</span><div class="stk-track"><div class="stk-seg" style="width:17%;background:var(--navy);color:#C8DFF5;">17%</div><div class="stk-seg" style="width:37%;background:var(--blue);color:var(--sky);">37%</div><div class="stk-seg" style="width:42%;background:#B0BEC5;color:#37474F;">42%</div><div class="stk-seg" style="width:4%;background:#ECEFF1;"></div></div><span style="font-size:9px;color:var(--muted);flex-shrink:0;margin-left:6px;">n=5,352</span></div>
+      <div class="stk-row"><span class="stk-lbl">2.5k–5k</span><div class="stk-track"><div class="stk-seg" style="width:10%;background:var(--navy);color:#C8DFF5;">10%</div><div class="stk-seg" style="width:24%;background:var(--blue);color:var(--sky);">24%</div><div class="stk-seg" style="width:58%;background:#B0BEC5;color:#37474F;">58%</div><div class="stk-seg" style="width:8%;background:#ECEFF1;"></div></div><span style="font-size:9px;color:var(--muted);flex-shrink:0;margin-left:6px;">n=854</span></div>
+      <div style="height:1px;background:var(--border);margin:5px 0 5px 92px;"></div>
+      <div class="stk-row"><span class="stk-lbl icp">5k–10k ✦</span><div class="stk-track"><div class="stk-seg" style="width:16%;background:var(--navy);color:#C8DFF5;">16%</div><div class="stk-seg" style="width:24%;background:var(--blue);color:var(--sky);">24%</div><div class="stk-seg" style="width:50%;background:#B0BEC5;color:#37474F;">50%</div><div class="stk-seg" style="width:10%;background:#ECEFF1;"></div></div><span style="font-size:9px;color:var(--muted);flex-shrink:0;margin-left:6px;">n=633</span></div>
+      <div class="stk-row"><span class="stk-lbl icp">10k–25k ✦</span><div class="stk-track"><div class="stk-seg" style="width:16%;background:var(--navy);color:#C8DFF5;">16%</div><div class="stk-seg" style="width:17%;background:var(--blue);color:var(--sky);">17%</div><div class="stk-seg" style="width:55%;background:#B0BEC5;color:#37474F;">55%</div><div class="stk-seg" style="width:12%;background:#ECEFF1;"></div></div><span style="font-size:9px;color:var(--muted);flex-shrink:0;margin-left:6px;">n=465</span></div>
+      <div class="stk-row"><span class="stk-lbl icp">25k+ ✦</span><div class="stk-track"><div class="stk-seg" style="width:10%;background:var(--navy);color:#C8DFF5;">10%</div><div class="stk-seg" style="width:22%;background:var(--blue);color:var(--sky);">22%</div><div class="stk-seg" style="width:56%;background:#B0BEC5;color:#37474F;">56%</div><div class="stk-seg" style="width:12%;background:#ECEFF1;"></div></div><span style="font-size:9px;color:var(--muted);flex-shrink:0;margin-left:6px;">n=293</span></div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px;">✦ WLT ICP target zone</div>
+      <div class="callout warn">In ICP accounts (5k+ students): flagship avg deal = <strong>$26,271</strong>, adjacent avg = <strong>$6,390</strong>. Reps leave 4× revenue on the table by defaulting to adjacent products in the accounts that matter most.</div>
+    </div>
+  </div>
+
+  <div class="ins-bar">
+    <div class="ins"><div class="ins-num">92% → 0%</div><div class="ins-title">Win rate cliff by deal size</div><div class="ins-body">92.1% on 8,145 sub-$1k deals. 0% on 42 deals above $50k. 12.6% on 182 deals at $15k–50k (the ICP range). The motion that works for small deals is completely broken at ICP scale.</div></div>
+    <div class="ins"><div class="ins-num">55%</div><div class="ins-title">Adjacent in ICP-sized accounts</div><div class="ins-body">In 10k–25k student districts (465 opps), 55.3% are adjacent products. Flagship drops to 33.3%. The product mix inverts exactly where flagship penetration matters most for long-term account value.</div></div>
+    <div class="ins"><div class="ins-num">4×</div><div class="ins-title">Revenue left on table per deal</div><div class="ins-body">Flagship avg in ICP accounts: $26,271. Adjacent avg: $6,390. Getting the product right in ICP accounts is as important as getting the account right.</div></div>
+  </div>
+</div>
+</div>
+
+<!-- WORKSTREAMS -->
+<div id="page-workstreams" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">Recommended engagement</div>
+    <div class="page-title">Four workstreams — sequenced to fix targeting before motion before headcount</div>
+    <div class="page-desc">Each workstream is independently scoped but builds on the prior. The sequencing is deliberate: investing in BDR headcount before solving targeting would repeat the current pattern at higher cost.</div>
+  </div>
+
+  <div class="ws-grid">
+    <div class="ws-card" style="border-top-color:var(--red);">
+      <div class="ws-num" style="color:#EBBBBB;">01</div>
+      <div class="ws-title">Greenfield account segmentation</div>
+      <div class="ws-body">Score and rank the 530 Full-ICP accounts — and the broader 1,565 greenfield accounts — using criteria beyond what's in Salesforce today. Layer in structured literacy mandate status, EdReports approval, district budget cycle, and existing partial footprint depth to produce a BDR-ready prioritised target list. This is the prerequisite for the $85k BDR investment Keri is considering — without it, BDRs will default to the same small-district pattern the data shows today.</div>
+      <div><span class="ws-tag high">Highest urgency</span><span class="ws-tag data">Data + segmentation</span><span class="ws-tag data">6–8 weeks</span></div>
+    </div>
+
+    <div class="ws-card" style="border-top-color:var(--amber);">
+      <div class="ws-num" style="color:#F0D9A0;">02</div>
+      <div class="ws-title">ICP sales playbook &amp; motion design</div>
+      <div class="ws-body">Design a distinct selling motion for the 530 Full-ICP greenfield accounts — separate from the transactional motion that closes 8,145 sub-$1k deals. Includes buyer persona mapping by product (Fundations curriculum director vs JW/WRS SPED coordinator are very different buyers), multi-stakeholder engagement approach for first-time buyers, discovery frameworks, objection handling for budget constraints and state pilot requirements, and deal structure templates for $15k–50k flagship engagements.</div>
+      <div><span class="ws-tag high">High urgency</span><span class="ws-tag med">Enablement</span><span class="ws-tag med">Playbook design</span></div>
+    </div>
+
+    <div class="ws-card" style="border-top-color:var(--accent);">
+      <div class="ws-num" style="color:#A8C8EE;">03</div>
+      <div class="ws-title">Marketing &amp; BDR targeting alignment</div>
+      <div class="ws-body">Redesign marketing campaign targeting to prioritise ICP-sized accounts in 1a/1b adoption states, rather than the inbound-responsive small-district audience that currently drives 56% of marketing opps into sub-2.5k districts. Address the lead source attribution gap — 87.4% of T5/6 opps (8,000 of 9,156) have no source tagged, making ROI measurement impossible. Establish BDR activation criteria: which of the 530 Full-ICP accounts get BDR outbound vs marketing nurture vs field AE coverage.</div>
+      <div><span class="ws-tag med">Medium urgency</span><span class="ws-tag data">Marketing ops</span><span class="ws-tag data">BDR activation</span></div>
+    </div>
+
+    <div class="ws-card" style="border-top-color:var(--green);">
+      <div class="ws-num" style="color:#A8D5B8;">04</div>
+      <div class="ws-title">Pipeline accuracy &amp; health governance</div>
+      <div class="ws-body">Fix the pipeline reporting so Keri manages against a trustworthy number. Three immediate fixes: (1) exclude Prospect stage from coverage reporting — 2,467 Prospect opps worth $35.1M inflate 0.55x real coverage to ~1.2x; (2) establish a stale opp protocol for the 424 opps over 180 days old (11.4% of the 3,715 open opps); (3) enforce lead source tagging on all new T5/6 opps so channel attribution is measurable. Longer term: build a coverage view that splits Full-ICP accounts from the broader T5/6 pool.</div>
+      <div><span class="ws-tag med">Foundation</span><span class="ws-tag data">CRM hygiene</span><span class="ws-tag data">Forecasting</span></div>
+    </div>
+  </div>
+
+  <div class="ins-bar" style="margin-top:18px;">
+    <div class="ins"><div class="ins-title">Why sequencing matters</div><div class="ins-body">Workstream 1 must come before the $85k BDR investment. Without a scored target list, additional BDRs will work from the same CRM data that is currently sending 70% of outreach to sub-2.5k districts.</div></div>
+    <div class="ins"><div class="ins-title">The immediate ask for Keri</div><div class="ins-body">Before committing BDR headcount, run Workstream 1 to identify and score the 530 Full-ICP accounts by state tier and priority score. That target list makes the BDR investment 4× more defensible and measurable.</div></div>
+    <div class="ins"><div class="ins-num">$3.4M</div><div class="ins-title">No-headcount upside</div><div class="ins-body">25% close rate on 530 Full-ICP untouched accounts at $26k flagship avg = $3.4M. That's the prize before adding a single additional rep or BDR.</div></div>
+  </div>
+</div>
+</div>
+
+<!-- FORECAST -->
+<div id="page-forecast" class="page">
+<div class="wrap">
+  <div class="page-hdr">
+    <div class="eyebrow">FY2026 forecast</div>
+    <div class="page-title">At the current run rate, T5/6 will reach 13% of quota by year end</div>
+    <div class="page-desc">Validated against WLT's GTM deck — T5/6 Jan/Feb billings match to within $2k. The gap is structural: even converting 100% of weighted open pipeline gets WLT to just 22% of quota. A 9.6x acceleration in monthly billing is required to hit the $49.8M target.</div>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi blue"><div class="kpi-tag blue">FY2026 quota (T5 + T6)</div><div class="kpi-val blue">$49.8M</div><div class="kpi-desc">T5: $31.0M · T6: $18.9M · source: WLT GTM deck, validated</div></div>
+    <div class="kpi" style="border-top-color:#1D9E75;"><div class="kpi-tag" style="color:#1D9E75;">YTD billed (Q1 to Mar 23)</div><div class="kpi-val" style="color:#1D9E75;">$1.44M</div><div class="kpi-desc">2.9% of quota · 1,445 closed deals · validated vs GTM deck</div></div>
+    <div class="kpi red"><div class="kpi-tag red">Projected year-end (current rate)</div><div class="kpi-val red">$6.5M</div><div class="kpi-desc">13% of quota · $0.53M/month avg · assumes no change to motion</div></div>
+    <div class="kpi red"><div class="kpi-tag red">Acceleration needed to hit quota</div><div class="kpi-val red">9.6x</div><div class="kpi-desc">Need $5.4M/month vs $0.5M actual · structural, not seasonal</div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px;">
+    <div class="card-title">T5/6 cumulative billings vs quota — FY2026 forecast</div>
+    <div class="card-sub">Actuals = T5/6 Closed Won opps with FY2026 close dates from Salesforce · validated to WLT GTM deck (Jan/Feb match within $2k) · Scenario A = Q1 daily run rate ($17,812/day) held constant to year end · Scenario B = run rate + $7.7M weighted open pipeline (probability-adjusted by stage) spread across remaining months</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;margin:12px 0;">
+      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);"><div style="width:28px;height:3px;background:#185FA5;border-radius:2px;flex-shrink:0;"></div>FY quota ($49.8M)</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);"><div style="width:28px;height:3px;background:#1D9E75;border-radius:2px;flex-shrink:0;"></div>Actual billings (Jan-Mar 23)</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);"><div style="width:28px;height:0;border-top:3px dashed #E24B4A;flex-shrink:0;"></div>Scenario A: current run rate → $6.5M (13%)</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);"><div style="width:28px;height:0;border-top:3px dashed #BA7517;flex-shrink:0;"></div>Scenario B: run rate + weighted pipe → $10.9M (22%)</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);"><div style="width:28px;height:0;border-top:2px dotted #888780;flex-shrink:0;"></div>Today (Mar 23)</div>
+    </div>
+    <div style="position:relative;width:100%;height:340px;">
+      <canvas id="forecastChart" role="img" aria-label="Line chart: quota $49.8M by December. Actuals $1.44M at Q1 end. Scenario A $6.5M (13%). Scenario B $10.9M (22%). Both far below quota.">Actuals $1.44M through Q1. Current run rate projects $6.5M (13%). With weighted pipeline: $10.9M (22%). Neither reaches quota.</canvas>
+    </div>
+  </div>
+  <div class="g3" style="margin-bottom:14px;">
+    <div class="card">
+      <div class="card-title">Monthly billings — actuals vs quota</div>
+      <div class="card-sub">T5/6 · Jan-Feb validated vs GTM deck · Mar partial to Mar 23</div>
+      <div class="src-row"><span class="src-lbl">January actual</span><span class="src-val">$496k <span style="font-weight:400;color:var(--muted);">of $1,148k quota (43%)</span></span></div>
+      <div class="src-row"><span class="src-lbl">February actual</span><span class="src-val">$538k <span style="font-weight:400;color:var(--muted);">of $1,389k quota (39%)</span></span></div>
+      <div class="src-row"><span class="src-lbl">March actual (to Mar 23)</span><span class="src-val">$409k <span style="font-weight:400;color:var(--muted);">partial month</span></span></div>
+      <div class="src-row"><span class="src-lbl">Q1 total</span><span class="src-val red">$1.44M of ~$3.7M quota (39%)</span></div>
+      <div class="src-row"><span class="src-lbl">Avg monthly run rate (Q1)</span><span class="src-val">$481k/month</span></div>
+      <div class="src-row"><span class="src-lbl">Monthly rate needed for quota</span><span class="src-val red">$4.63M/month</span></div>
+      <div class="callout alert">Monthly billing needs to increase <strong>9.6x from here</strong> to hit $49.8M. This is not a Q4 push problem.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Scenario assumptions</div>
+      <div class="card-sub">Both scenarios baseline on Q1 actuals</div>
+      <div class="src-row"><span class="src-lbl">Daily run rate (Q1 avg)</span><span class="src-val">$17,812/day</span></div>
+      <div class="src-row"><span class="src-lbl">Remaining FY days (Apr-Dec)</span><span class="src-val">283 days</span></div>
+      <div class="src-row"><span class="src-lbl">Open pipeline (weighted by stage)</span><span class="src-val">$7.7M</span></div>
+      <div class="src-row"><span class="src-lbl">Open pipeline (raw, ex-Prospect)</span><span class="src-val">$27.4M</span></div>
+      <div class="src-row"><span class="src-lbl">Scenario A year-end</span><span class="src-val red">$6.5M (13%)</span></div>
+      <div class="src-row"><span class="src-lbl">Scenario B year-end</span><span class="src-val red">$10.9M (22%)</span></div>
+      <div class="callout warn">Even converting <strong>every dollar of weighted pipeline</strong> on top of the run rate reaches only 22% of quota.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">GTM deck validation</div>
+      <div class="card-sub">Salesforce data cross-checked vs WLT GTM deck line by line</div>
+      <div class="src-row"><span class="src-lbl">T5 Jan billing (deck: $488k)</span><span class="src-val grn">$488k — exact match</span></div>
+      <div class="src-row"><span class="src-lbl">T5 Feb billing (deck: $494k)</span><span class="src-val grn">$494k — exact match</span></div>
+      <div class="src-row"><span class="src-lbl">T6 Jan billing (deck: $88k)</span><span class="src-val grn">$88k — exact match</span></div>
+      <div class="src-row"><span class="src-lbl">T6 Feb billing (deck: $116k)</span><span class="src-val grn">$116k — exact match</span></div>
+      <div class="src-row"><span class="src-lbl">T5+T6 YTD Feb (deck: $1,186k)</span><span class="src-val grn">$1,188k — $2k delta</span></div>
+      <div class="src-row"><span class="src-lbl">T5 quota / T6 quota</span><span class="src-val grn">$30,959k / $18,858k — exact</span></div>
+      <div class="callout good"><strong>All figures validated.</strong> $258k gap vs deck total = Mar 1-23 billings postdating deck's Mar 8 snapshot.</div>
+    </div>
+  </div>
+  <div class="ins-bar">
+    <div class="ins"><div class="ins-num">$48.4M</div><div class="ins-title">Gap to quota from today</div><div class="ins-body">$49.8M quota minus $1.44M YTD = $48.4M needed in 283 days. That is $171k/day required vs $18k actual. The math does not work without a fundamentally different motion.</div></div>
+    <div class="ins"><div class="ins-num">22% max</div><div class="ins-title">Best case with current pipeline</div><div class="ins-body">Converting 100% of weighted open pipeline on top of the run rate reaches $10.9M — 22% of quota. Both the volume and quality of pipeline are structurally insufficient.</div></div>
+    <div class="ins"><div class="ins-num">SBI angle</div><div class="ins-title">Reframes the conversation</div><div class="ins-body">This is not a Q4 gap conversation. The T5/6 motion cannot reach quota in any scenario. That changes what WLT should be asking for and what SBI should be proposing.</div></div>
+  </div>
+</div>
+</div>
+
+<footer>Wilson Language Training · Tier 5/6 Pipeline Diagnostic · SBI Growth Advisory · Confidential · Data as of March 23 2026</footer>
+
+<script>
+const built={};
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  if(!built[name]){buildCharts(name);built[name]=true;}
+}
+
+const NAVY='#0C2340',BLUE='#1A4A8A',ACC='#2E7DD1',RED='#C0392B',AMB='#D68910',GRN='#1E8449',GRAY='#95A5A6',MUTED='#6B7A8D';
+
+function buildCharts(page){
+  if(page==='targeting'){
+    new Chart(document.getElementById('distSizeChart'),{
+      type:'bar',
+      data:{
+        labels:['<1k students','1k–2.5k','2.5k–5k','5k–10k ✦','10k–25k ✦','25k–50k ✦','50k+ ✦'],
+        datasets:[{
+          label:'% of T5/6 opps',
+          data:[36.7,33.7,11.2,8.3,6.1,2.3,1.6],
+          backgroundColor:[RED,RED,GRAY,BLUE,BLUE,ACC,ACC],
+          borderRadius:4,borderSkipped:false
+        }]
+      },
+      options:{
+        indexAxis:'y',responsive:true,maintainAspectRatio:false,
+        plugins:{
+          legend:{display:false},
+          tooltip:{callbacks:{label:ctx=>{
+            const d=['2,789 opps · avg $5.0k','2,563 opps · avg $6.2k','854 opps · avg $5.2k','633 opps · avg $10.7k','465 opps · avg $16.9k','174 opps · avg $28.1k','119 opps · avg $13.8k'];
+            return ctx.raw+'% — '+d[ctx.dataIndex];
+          }}}
+        },
+        scales:{
+          x:{grid:{color:'#EEF0F4'},ticks:{callback:v=>v+'%',font:{size:10},color:MUTED},max:44},
+          y:{grid:{display:false},ticks:{font:{size:10},color:MUTED}}
+        }
+      }
+    });
+
+    new Chart(document.getElementById('dealSizeChart'),{
+      type:'bar',
+      data:{
+        labels:['<1k','1k–2.5k','2.5k–5k','5k–10k ✦','10k–25k ✦','25k–50k ✦','50k+ ✦'],
+        datasets:[{
+          label:'Avg deal ($)',
+          data:[4977,6179,5229,10672,16856,28111,13759],
+          backgroundColor:[RED,RED,GRAY,BLUE,BLUE,ACC,ACC],
+          borderRadius:4,borderSkipped:false
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'Avg deal: $'+ctx.raw.toLocaleString()}}},
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:10},color:MUTED}},
+          y:{grid:{color:'#EEF0F4'},ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k',font:{size:10},color:MUTED}}
+        }
+      }
+    });
+
+    new Chart(document.getElementById('stateChart'),{
+      type:'doughnut',
+      data:{
+        labels:['3 Open/other','1b Adoption + connected','2 Approval only','1a Adoption + funding'],
+        datasets:[{
+          data:[69.6,16.8,8.7,4.9],
+          backgroundColor:[RED,AMB,ACC,GRN],
+          borderWidth:2,borderColor:'#fff'
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,cutout:'60%',
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{
+          const d=['6,372 opps · 69.6% · med 1,233 students','1,541 opps · 16.8% · med 1,918 students','799 opps · 8.7% · med 1,850 students','444 opps · 4.8% · med 8,768 students'];
+          return d[ctx.dataIndex];
+        }}}}
+      }
+    });
+
+    const legEl=document.getElementById('state-legend');
+    [[GRN,'1a Adoption + funding','444 opps · 4.8% · med 8,768 students'],[AMB,'1b Adoption + connected','1,541 opps · 16.8% · med 1,918 students'],[ACC,'2 Approval only','799 opps · 8.7% · med 1,850 students'],[RED,'3 Open / other','6,372 opps · 69.6% · med 1,233 students']]
+      .forEach(([c,l,n])=>{
+        const d=document.createElement('div');
+        d.className='leg';
+        d.innerHTML=`<div class="leg-dot" style="background:${c};"></div><span style="color:var(--text);">${l}</span><span style="color:var(--muted);margin-left:4px;">— ${n}</span>`;
+        legEl.appendChild(d);
+      });
+  }
+
+
+  if(page==='forecast'){
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const quotaLine=[4.15,8.30,12.45,16.61,20.76,24.91,29.06,33.21,37.36,41.51,45.67,49.82];
+    const actuals=[0.496,1.034,1.443,null,null,null,null,null,null,null,null,null];
+    const scenA=[null,null,1.443,1.984,2.526,3.067,3.609,4.150,4.692,5.233,5.775,6.316];
+    const scenB=[null,null,1.443,2.84,4.15,5.38,6.52,7.57,8.54,9.42,10.22,10.93];
+    new Chart(document.getElementById('forecastChart'),{
+      type:'line',
+      data:{labels:months,datasets:[
+        {label:'FY quota',data:quotaLine,borderColor:'#185FA5',borderWidth:2.5,pointRadius:0,tension:0,fill:false},
+        {label:'Actual billings',data:actuals,borderColor:'#1D9E75',borderWidth:3,backgroundColor:'#1D9E75',pointRadius:[4,4,6,0,0,0,0,0,0,0,0,0],tension:0.3,fill:false,spanGaps:false},
+        {label:'Scenario A',data:scenA,borderColor:'#E24B4A',borderWidth:2,borderDash:[6,4],pointRadius:0,tension:0,fill:false,spanGaps:false},
+        {label:'Scenario B',data:scenB,borderColor:'#BA7517',borderWidth:2,borderDash:[4,3],pointRadius:0,tension:0.2,fill:false,spanGaps:false}
+      ]},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+          legend:{display:false},
+          tooltip:{callbacks:{
+            label:ctx=>{if(ctx.parsed.y===null)return null;return ctx.dataset.label+': $'+ctx.parsed.y.toFixed(2)+'M';},
+            afterBody:ctx=>{
+              const idx=ctx[0].dataIndex;const quota=quotaLine[idx];const lines=[];
+              ctx.forEach(c=>{if(c.parsed.y!==null&&c.dataset.label!=='FY quota'){const pct=Math.round(c.parsed.y/quota*100);const gap=(c.parsed.y-quota).toFixed(1);lines.push(c.dataset.label+': '+pct+'% of quota ('+gap+'M vs quota)');}});
+              return lines.length?['','vs quota ($'+quota.toFixed(1)+'M):'].concat(lines):[];
+            }
+          }}
+        },
+        scales:{
+          x:{grid:{color:'#EEF0F4'},ticks:{font:{size:10},color:MUTED,autoSkip:false}},
+          y:{grid:{color:'#EEF0F4'},ticks:{callback:v=>'$'+v.toFixed(0)+'M',font:{size:10},color:MUTED},min:0,max:55,title:{display:true,text:'Cumulative billings ($M)',font:{size:10},color:MUTED}}
+        }
+      },
+      plugins:[{
+        id:'todayLine',
+        afterDraw(chart){
+          const ctx=chart.ctx,xScale=chart.scales.x,yScale=chart.scales.y;
+          const x=xScale.getPixelForValue(2.75);
+          ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#888780';ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(x,yScale.top);ctx.lineTo(x,yScale.bottom);ctx.stroke();
+          ctx.setLineDash([]);ctx.fillStyle='#888780';ctx.font='10px sans-serif';ctx.textAlign='center';
+          ctx.fillText('Today',x,yScale.top-6);ctx.restore();
+        }
+      },{
+        id:'endLabels',
+        afterDatasetsDraw(chart){
+          const ctx=chart.ctx;
+          [{di:0,text:'$49.8M quota',color:'#185FA5'},{di:2,text:'$6.5M (13%)',color:'#E24B4A'},{di:3,text:'$10.9M (22%)',color:'#BA7517'}]
+          .forEach(l=>{
+            const meta=chart.getDatasetMeta(l.di);const lp=meta.data[meta.data.length-1];if(!lp)return;
+            ctx.save();ctx.fillStyle=l.color;ctx.font='500 10px sans-serif';ctx.textAlign='left';
+            ctx.fillText(l.text,lp.x+6,lp.y+4);ctx.restore();
+          });
+        }
+      }]
+    });
+  }
+
+  if(page==='motion'){
+    new Chart(document.getElementById('winRateChart'),{
+      type:'bar',
+      data:{
+        labels:['<$1k\n(8,145 closed)','$1k–5k\n(3,853 closed)','$5k–15k\n(929 closed)','$15k–50k\n(182 closed)','$50k+\n(42 closed)'],
+        datasets:[{
+          label:'Win rate',
+          data:[92.1,72.2,40.4,12.6,0],
+          backgroundColor:[GRN,'#27AE60',AMB,RED,'#922B21'],
+          borderRadius:6,borderSkipped:false
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{
+          legend:{display:false},
+          tooltip:{callbacks:{label:ctx=>{
+            const d=['7,505 won of 8,145 closed','2,780 won of 3,853 closed','375 won of 929 closed','23 won of 182 closed','0 won of 42 closed'];
+            return ctx.raw+'% win rate — '+d[ctx.dataIndex];
+          }}}
+        },
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:10},color:MUTED}},
+          y:{grid:{color:'#EEF0F4'},ticks:{callback:v=>v+'%',font:{size:10},color:MUTED},max:100}
+        }
+      }
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  ['overview','story','icp','workstreams'].forEach(p=>built[p]=true);
+});
+</script>
+</body>
+</html>
